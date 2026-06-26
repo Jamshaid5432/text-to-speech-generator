@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Text to Speech Generator — Extract Data at Scale</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=DM+Sans:ital,opsz,wght@0,9..40,300..800;1,9..40,300..800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #06080d;
+    --bg-secondary: #0c1019;
+    --bg-card: #111620;
+    --bg-card-hover: #161d2b;
+    --accent: #ec4899;
+    --accent-dim: #db2777;
+    --accent-glow: rgba(236,72,153,0.15);
+    --accent-glow-strong: rgba(236,72,153,0.3);
+    --text-primary: #e8ecf4;
+    --text-secondary: #8a93a6;
+    --text-muted: #5a6275;
+    --border: rgba(255,255,255,0.06);
+    --border-accent: rgba(236,72,153,0.2);
+    --gradient-mesh-1: radial-gradient(ellipse 80% 60% at 20% 10%, rgba(236,72,153,0.06) 0%, transparent 60%);
+    --gradient-mesh-2: radial-gradient(ellipse 60% 80% at 80% 90%, rgba(59,130,246,0.04) 0%, transparent 60%);
+    --serif: 'Instrument Serif', Georgia, serif;
+    --sans: 'DM Sans', system-ui, sans-serif;
+    --mono: 'JetBrains Mono', monospace;
+  }
+  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { font-family: var(--sans); background: var(--bg-primary); color: var(--text-primary); overflow-x: hidden; -webkit-font-smoothing: antialiased; }
+  body::before { content: ''; position: fixed; inset: 0; opacity: 0.025; background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); pointer-events: none; z-index: 9999; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 0 2rem; }
+  @keyframes fadeUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(236,72,153,0.15), 0 0 60px rgba(236,72,153,0.05); } 50% { box-shadow: 0 0 30px rgba(236,72,153,0.25), 0 0 80px rgba(236,72,153,0.1); } }
+  @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+  .animate-on-scroll { opacity: 0; transform: translateY(30px); transition: opacity 0.7s ease, transform 0.7s ease; }
+  .animate-on-scroll.visible { opacity: 1; transform: translateY(0); }
+  nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; padding: 1rem 0; background: rgba(6,8,13,0.8); backdrop-filter: blur(20px); border-bottom: 1px solid var(--border); animation: fadeIn 0.6s ease; }
+  nav .container { display: flex; align-items: center; justify-content: space-between; }
+  .nav-logo { display: flex; align-items: center; gap: 0.75rem; text-decoration: none; color: var(--text-primary); }
+  .nav-logo-icon { width: 36px; height: 36px; background: linear-gradient(135deg, var(--accent), var(--accent-dim)); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+  .nav-logo-text { font-family: var(--sans); font-weight: 600; font-size: 1rem; letter-spacing: -0.02em; }
+  .nav-links { display: flex; align-items: center; gap: 2rem; }
+  .nav-links a { color: var(--text-secondary); text-decoration: none; font-size: 0.875rem; font-weight: 500; transition: color 0.2s; }
+  .nav-links a:hover { color: var(--text-primary); }
+  .nav-cta { display: inline-flex; align-items: center; gap: 0.5rem; background: var(--accent); color: var(--bg-primary); padding: 0.6rem 1.25rem; border-radius: 8px; font-size: 0.875rem; font-weight: 600; text-decoration: none; transition: all 0.25s ease; }
+  .nav-cta:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(236,72,153,0.3); }
+  .hero { position: relative; min-height: 100vh; display: flex; align-items: center; padding: 8rem 0 6rem; overflow: hidden; }
+  .hero::before { content: ''; position: absolute; inset: 0; background: var(--gradient-mesh-1), var(--gradient-mesh-2); pointer-events: none; }
+  .hero-orb { position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none; }
+  .hero-orb-1 { width: 500px; height: 500px; background: rgba(236,72,153,0.07); top: -10%; right: -10%; animation: float 8s ease-in-out infinite; }
+  .hero-orb-2 { width: 400px; height: 400px; background: rgba(59,130,246,0.05); bottom: -15%; left: -5%; animation: float 10s ease-in-out infinite 2s; }
+  .hero-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,0.015) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.015) 1px, transparent 1px); background-size: 60px 60px; mask-image: radial-gradient(ellipse 70% 60% at 50% 40%, black, transparent); }
+  .hero .container { position: relative; z-index: 2; }
+  .hero-content { max-width: 800px; margin: 0 auto; text-align: center; }
+  .hero-badge { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.4rem 1rem 0.4rem 0.5rem; background: rgba(236,72,153,0.08); border: 1px solid rgba(236,72,153,0.15); border-radius: 100px; font-size: 0.8rem; font-weight: 500; color: var(--accent); margin-bottom: 2rem; animation: fadeUp 0.6s ease 0.1s both; }
+  .hero-badge-dot { width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse-glow 2s ease-in-out infinite; }
+  .hero h1 { font-family: var(--serif); font-size: clamp(3rem, 7vw, 5.5rem); font-weight: 400; line-height: 1.05; letter-spacing: -0.03em; margin-bottom: 1.5rem; animation: fadeUp 0.7s ease 0.2s both; }
+  .hero h1 em { font-style: italic; background: linear-gradient(135deg, var(--accent), rgba(236,72,153,0.8)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero-sub { font-size: 1.2rem; color: var(--text-secondary); max-width: 580px; margin: 0 auto 2.5rem; line-height: 1.7; animation: fadeUp 0.7s ease 0.35s both; }
+  .hero-actions { display: flex; align-items: center; justify-content: center; gap: 1rem; flex-wrap: wrap; animation: fadeUp 0.7s ease 0.5s both; }
+  .btn-primary { display: inline-flex; align-items: center; gap: 0.6rem; background: var(--accent); color: var(--bg-primary); padding: 0.9rem 2rem; border-radius: 12px; font-size: 1rem; font-weight: 600; text-decoration: none; transition: all 0.3s ease; font-family: var(--sans); animation: pulse-glow 3s ease-in-out infinite; }
+  .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(236,72,153,0.35); }
+  .btn-primary svg { width: 18px; height: 18px; }
+  .btn-secondary { display: inline-flex; align-items: center; gap: 0.5rem; background: transparent; color: var(--text-primary); padding: 0.9rem 2rem; border-radius: 12px; font-size: 1rem; font-weight: 500; text-decoration: none; border: 1px solid var(--border); transition: all 0.3s ease; font-family: var(--sans); }
+  .btn-secondary:hover { border-color: rgba(255,255,255,0.15); background: rgba(255,255,255,0.03); }
+  .hero-stats { display: flex; justify-content: center; gap: 3rem; margin-top: 4rem; padding-top: 3rem; border-top: 1px solid var(--border); animation: fadeUp 0.7s ease 0.65s both; }
+  .hero-stat { text-align: center; }
+  .hero-stat-value { font-family: var(--serif); font-size: 2.5rem; font-weight: 400; color: var(--accent); line-height: 1; margin-bottom: 0.35rem; }
+  .hero-stat-label { font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; }
+  section { padding: 7rem 0; position: relative; }
+  .section-label { display: inline-flex; align-items: center; gap: 0.5rem; font-family: var(--mono); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.15em; color: var(--accent); margin-bottom: 1rem; }
+  .section-label::before { content: ''; width: 24px; height: 1px; background: var(--accent); }
+  .section-title { font-family: var(--serif); font-size: clamp(2.2rem, 4vw, 3.5rem); font-weight: 400; line-height: 1.15; letter-spacing: -0.02em; margin-bottom: 1rem; }
+  .section-desc { font-size: 1.1rem; color: var(--text-secondary); max-width: 600px; line-height: 1.7; }
+  .problem { background: var(--bg-secondary); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .problem-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; margin-top: 3rem; }
+  .problem-list { list-style: none; display: flex; flex-direction: column; gap: 1.25rem; }
+  .problem-item { display: flex; gap: 1rem; align-items: flex-start; padding: 1.25rem; background: rgba(255,100,100,0.03); border: 1px solid rgba(255,100,100,0.08); border-radius: 12px; transition: all 0.3s; }
+  .problem-item:hover { background: rgba(255,100,100,0.05); border-color: rgba(255,100,100,0.15); }
+  .problem-icon { width: 36px; height: 36px; min-width: 36px; background: rgba(255,100,100,0.1); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #ff6b6b; font-size: 1.1rem; }
+  .problem-text h4 { font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem; }
+  .problem-text p { color: var(--text-secondary); font-size: 0.85rem; line-height: 1.5; }
+  .problem-visual { position: relative; background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; overflow: hidden; }
+  .problem-visual::before { content: ''; position: absolute; top: -50%; right: -50%; width: 100%; height: 100%; background: radial-gradient(circle, rgba(255,100,100,0.05), transparent 60%); pointer-events: none; }
+  .time-comparison { display: flex; flex-direction: column; gap: 2rem; position: relative; z-index: 1; }
+  .time-bar-label { display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.85rem; font-weight: 500; }
+  .time-bar-label span:last-child { color: var(--text-muted); font-family: var(--mono); font-size: 0.8rem; }
+  .time-bar-track { height: 40px; background: rgba(255,255,255,0.03); border-radius: 8px; overflow: hidden; }
+  .time-bar-fill { height: 100%; border-radius: 8px; display: flex; align-items: center; padding-left: 1rem; font-size: 0.8rem; font-weight: 600; }
+  .time-bar-fill.manual { width: 95%; background: linear-gradient(90deg, rgba(255,100,100,0.3), rgba(255,100,100,0.15)); border: 1px solid rgba(255,100,100,0.2); color: #ff8a8a; }
+  .time-bar-fill.auto { width: 12%; background: linear-gradient(90deg, rgba(236,72,153,0.3), rgba(236,72,153,0.15)); border: 1px solid rgba(236,72,153,0.2); color: var(--accent); }
+  .time-savings { text-align: center; padding: 1.25rem; background: rgba(236,72,153,0.05); border: 1px solid rgba(236,72,153,0.12); border-radius: 12px; }
+  .time-savings-value { font-family: var(--serif); font-size: 2rem; color: var(--accent); margin-bottom: 0.25rem; }
+  .time-savings-label { font-size: 0.8rem; color: var(--text-secondary); }
+  .solution-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4rem; align-items: center; margin-top: 3rem; }
+  .solution-text .section-desc { margin-bottom: 2rem; }
+  .solution-highlights { display: flex; flex-direction: column; gap: 1rem; }
+  .solution-highlight { display: flex; gap: 0.75rem; align-items: center; font-size: 0.95rem; }
+  .solution-check { width: 22px; height: 22px; min-width: 22px; background: rgba(236,72,153,0.12); border-radius: 6px; display: flex; align-items: center; justify-content: center; color: var(--accent); font-size: 0.75rem; }
+  .data-card-stack { display: flex; flex-direction: column; gap: 0.75rem; }
+  .data-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 1.25rem 1.5rem; display: flex; align-items: center; gap: 1rem; transition: all 0.4s ease; }
+  .data-card:hover { border-color: var(--border-accent); transform: translateX(6px); background: var(--bg-card-hover); }
+  .data-card-icon { width: 40px; height: 40px; min-width: 40px; background: rgba(236,72,153,0.08); border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 1.1rem; }
+  .data-card-info h4 { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.15rem; }
+  .data-card-info p { font-size: 0.8rem; color: var(--text-muted); font-family: var(--mono); }
+  .features { background: var(--bg-secondary); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .features-header { text-align: center; max-width: 600px; margin: 0 auto 4rem; }
+  .features-header .section-desc { margin: 0 auto; }
+  .features-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
+  .feature-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 2rem; transition: all 0.4s ease; position: relative; overflow: hidden; }
+  .feature-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 1px; background: linear-gradient(90deg, transparent, var(--accent), transparent); opacity: 0; transition: opacity 0.4s; }
+  .feature-card:hover { border-color: var(--border-accent); background: var(--bg-card-hover); transform: translateY(-4px); }
+  .feature-card:hover::before { opacity: 1; }
+  .feature-icon { width: 48px; height: 48px; background: rgba(236,72,153,0.08); border: 1px solid rgba(236,72,153,0.1); border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; margin-bottom: 1.25rem; }
+  .feature-card h3 { font-size: 1.05rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .feature-card p { color: var(--text-secondary); font-size: 0.875rem; line-height: 1.65; }
+  .usecases-header { text-align: center; max-width: 600px; margin: 0 auto 4rem; }
+  .usecases-header .section-desc { margin: 0 auto; }
+  .usecases-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; }
+  .usecase-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; padding: 2.25rem; transition: all 0.3s ease; }
+  .usecase-card:hover { border-color: var(--border-accent); background: var(--bg-card-hover); }
+  .usecase-number { font-family: var(--serif); font-size: 3rem; color: rgba(236,72,153,0.12); line-height: 1; margin-bottom: 1rem; }
+  .usecase-card h3 { font-size: 1.15rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .usecase-card p { color: var(--text-secondary); font-size: 0.9rem; line-height: 1.65; }
+  .usecase-tag { display: inline-block; margin-top: 1rem; padding: 0.3rem 0.75rem; background: rgba(236,72,153,0.06); border: 1px solid rgba(236,72,153,0.1); border-radius: 6px; font-size: 0.75rem; font-family: var(--mono); color: var(--accent-dim); }
+  .howitworks { background: var(--bg-secondary); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+  .howitworks-header { text-align: center; max-width: 600px; margin: 0 auto 4rem; }
+  .howitworks-header .section-desc { margin: 0 auto; }
+  .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2rem; position: relative; }
+  .steps::before { content: ''; position: absolute; top: 40px; left: calc(16.66% + 1rem); right: calc(16.66% + 1rem); height: 2px; background: linear-gradient(90deg, var(--accent), rgba(236,72,153,0.2), var(--accent)); opacity: 0.3; }
+  .step { text-align: center; position: relative; }
+  .step-number { width: 80px; height: 80px; margin: 0 auto 1.5rem; background: var(--bg-card); border: 2px solid var(--border-accent); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-family: var(--serif); font-size: 2rem; color: var(--accent); position: relative; z-index: 2; transition: all 0.3s; }
+  .step:hover .step-number { background: rgba(236,72,153,0.08); box-shadow: 0 0 30px rgba(236,72,153,0.15); }
+  .step h3 { font-size: 1.1rem; font-weight: 600; margin-bottom: 0.5rem; }
+  .step p { color: var(--text-secondary); font-size: 0.875rem; line-height: 1.65; max-width: 280px; margin: 0 auto; }
+  .whychoose-header { text-align: center; max-width: 600px; margin: 0 auto 4rem; }
+  .whychoose-header .section-desc { margin: 0 auto; }
+  .comparison-table { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: 16px; overflow: hidden; }
+  .comparison-table thead th { padding: 1.25rem 1.5rem; font-size: 0.9rem; font-weight: 600; text-align: left; border-bottom: 1px solid var(--border); background: rgba(255,255,255,0.02); }
+  .comparison-table thead th:nth-child(3) { color: var(--accent); background: rgba(236,72,153,0.04); }
+  .comparison-table tbody td { padding: 1rem 1.5rem; font-size: 0.875rem; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+  .comparison-table tbody tr:last-child td { border-bottom: none; }
+  .comparison-table tbody td:first-child { font-weight: 500; color: var(--text-primary); }
+  .comparison-table tbody td:nth-child(3) { color: var(--accent); font-weight: 500; background: rgba(236,72,153,0.02); }
+  .check-icon { color: var(--accent); }
+  .x-icon { color: #ff6b6b; }
+  .cta-section { padding: 8rem 0; text-align: center; position: relative; overflow: hidden; }
+  .cta-section::before { content: ''; position: absolute; inset: 0; background: radial-gradient(ellipse 60% 50% at 50% 50%, rgba(236,72,153,0.06), transparent); pointer-events: none; }
+  .cta-content { position: relative; z-index: 2; max-width: 700px; margin: 0 auto; }
+  .cta-section .section-title { font-size: clamp(2.5rem, 5vw, 4rem); margin-bottom: 1.25rem; }
+  .cta-section .section-title em { font-style: italic; background: linear-gradient(135deg, var(--accent), rgba(236,72,153,0.8)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .cta-section .section-desc { margin: 0 auto 2.5rem; max-width: 550px; text-align: center; }
+  .cta-actions { display: flex; justify-content: center; gap: 1rem; flex-wrap: wrap; }
+  .cta-price { margin-top: 1.5rem; font-size: 0.85rem; color: var(--text-muted); }
+  .cta-price strong { color: var(--accent); font-weight: 600; }
+  footer { padding: 3rem 0; border-top: 1px solid var(--border); }
+  footer .container { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+  .footer-left { font-size: 0.85rem; color: var(--text-muted); }
+  .footer-left a { color: var(--accent); text-decoration: none; }
+  .footer-right { display: flex; gap: 1.5rem; }
+  .footer-right a { color: var(--text-muted); text-decoration: none; font-size: 0.8rem; transition: color 0.2s; }
+  .footer-right a:hover { color: var(--text-secondary); }
+  @media (max-width: 900px) {
+    .problem-grid, .solution-grid { grid-template-columns: 1fr; gap: 2.5rem; }
+    .features-grid { grid-template-columns: 1fr 1fr; }
+    .usecases-grid { grid-template-columns: 1fr; }
+    .steps { grid-template-columns: 1fr; gap: 2.5rem; }
+    .steps::before { display: none; }
+    .hero-stats { gap: 1.5rem; flex-wrap: wrap; }
+    .nav-links { display: none; }
+    .comparison-table { font-size: 0.8rem; }
+    .comparison-table thead th, .comparison-table tbody td { padding: 0.75rem; }
+  }
+  @media (max-width: 600px) {
+    .features-grid { grid-template-columns: 1fr; }
+    .hero-stats { flex-direction: column; gap: 1.5rem; }
+    section { padding: 4rem 0; }
+  }
+</style>
+<style id="premium-scroll-css">html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}.lenis.lenis-stopped{overflow:hidden}.lenis.lenis-smooth iframe{pointer-events:none}html{scroll-padding-top:90px}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}</style>
+</head>
+<body>
+<nav>
+  <div class="container">
+    <a href="https://apify.com/moving_beacon-owner1/my-actor-30" class="nav-logo" target="_blank">
+      <div class="nav-logo-icon">🔊</div>
+      <span class="nav-logo-text">TTS Generator</span>
+    </a>
+    <div class="nav-links">
+      <a href="#problem">Problem</a>
+      <a href="#features">Features</a>
+      <a href="#how-it-works">How It Works</a>
+      <a href="#use-cases">Use Cases</a>
+    </div>
+    <a href="https://apify.com/moving_beacon-owner1/my-actor-30" class="nav-cta" target="_blank">Try Free →</a>
+  </div>
+</nav>
+
+<section class="hero" id="hero">
+  <div class="hero-orb hero-orb-1"></div>
+  <div class="hero-orb hero-orb-2"></div>
+  <div class="hero-grid"></div>
+  <div class="container">
+    <div class="hero-content">
+      <div class="hero-badge">
+        <span class="hero-badge-dot"></span>
+        11+ Users · Multi-Language
+      </div>
+      <h1>Convert Text to <em>Natural Speech</em> in Any Language</h1>
+      <p class="hero-sub">Transform text into natural-sounding speech across multiple languages — perfect for content creation, accessibility, voiceovers, and audio applications.</p>
+      <div class="hero-actions">
+        <a href="https://apify.com/moving_beacon-owner1/my-actor-30" class="btn-primary" target="_blank">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          Use This Actor Now
+        </a>
+        <a href="#how-it-works" class="btn-secondary">See How It Works</a>
+      </div>
+      <div class="hero-stats">
+        <div class="hero-stat">
+          <div class="hero-stat-value">11+</div>
+          <div class="hero-stat-label">Total Users</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-value">—</div>
+          <div class="hero-stat-label">Star Rating</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-value">—</div>
+          <div class="hero-stat-label">Pricing</div>
+        </div>
+        <div class="hero-stat">
+          <div class="hero-stat-value">—</div>
+          <div class="hero-stat-label">Response Time</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="problem" id="problem">
+  <div class="container">
+    <div class="animate-on-scroll">
+      <span class="section-label">The Problem</span>
+      <h2 class="section-title">Manual Data Collection<br>Is Killing Your Productivity</h2>
+    </div>
+    <div class="problem-grid animate-on-scroll">
+      <ul class="problem-list">
+        <li class="problem-item">
+          <div class="problem-icon">🔊</div>
+          <div class="problem-text">
+            <h4>Manual Voice Recording Is Slow</h4>
+            <p>Recording voiceovers for content takes hours of studio time.</p>
+          </div>
+        </li>
+        <li class="problem-item">
+          <div class="problem-icon">🌍</div>
+          <div class="problem-text">
+            <h4>Multi-Language Support Is Rare</h4>
+            <p>Finding voice talent for multiple languages is expensive and complex.</p>
+          </div>
+        </li>
+        <li class="problem-item">
+          <div class="problem-icon">⚠</div>
+          <div class="problem-text">
+            <h4>Inconsistent Quality</h4>
+            <p>Different voice artists produce inconsistent audio quality and style.</p>
+          </div>
+        </li>
+        <li class="problem-item">
+          <div class="problem-icon">💸</div>
+          <div class="problem-text">
+            <h4>Professional TTS Is Expensive</h4>
+            <p>Enterprise text-to-speech APIs charge premium rates for quality voices.</p>
+          </div>
+        </li>
+      </ul>
+      <div class="problem-visual">
+        <div class="time-comparison">
+          <div class="time-bar">
+            <div class="time-bar-label"><span>Manual Research</span><span>~10 hours</span></div>
+            <div class="time-bar-track"><div class="time-bar-fill manual">~10 hours</div></div>
+          </div>
+          <div class="time-bar">
+            <div class="time-bar-label"><span>TTS Generator</span><span>~1 min</span></div>
+            <div class="time-bar-track"><div class="time-bar-fill auto">~1 min</div></div>
+          </div>
+          <div class="time-savings">
+            <div class="time-savings-value">600× Faster</div>
+            <div class="time-savings-label">Average time saved generating 50 audio clips</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="solution" id="solution">
+  <div class="container">
+    <div class="solution-grid">
+      <div class="animate-on-scroll">
+        <span class="section-label">The Solution</span>
+        <h2 class="section-title">Automate Your Data Collection</h2>
+        <p class="section-desc">Converts text into natural-sounding speech in multiple languages. Simply input your text, choose a language, and get high-quality audio output.</p>
+        <div class="solution-highlights">
+          <div class="solution-highlight">
+            <div class="solution-check">✓</div>
+            <span>Enter any text content</span>
+          </div>
+          <div class="solution-highlight">
+            <div class="solution-check">✓</div>
+            <span>Multiple language support</span>
+          </div>
+          <div class="solution-highlight">
+            <div class="solution-check">✓</div>
+            <span>Natural-sounding voices</span>
+          </div>
+          <div class="solution-highlight">
+            <div class="solution-check">✓</div>
+            <span>Fast audio generation</span>
+          </div>
+          <div class="solution-highlight">
+            <div class="solution-check">✓</div>
+            <span>Easy API integration</span>
+          </div>
+        </div>
+      </div>
+      <div class="solution-visual animate-on-scroll">
+        <div class="data-card-stack">
+          <div class="data-card">
+            <div class="data-card-icon">📝</div>
+            <div class="data-card-info">
+              <h4>Input Text</h4>
+              <p>&quot;Hello, welcome to our app&quot;</p>
+            </div>
+          </div>
+          <div class="data-card">
+            <div class="data-card-icon">🌍</div>
+            <div class="data-card-info">
+              <h4>Language</h4>
+              <p>English, Spanish, French...</p>
+            </div>
+          </div>
+          <div class="data-card">
+            <div class="data-card-icon">🔊</div>
+            <div class="data-card-info">
+              <h4>Audio Output</h4>
+              <p>MP3 / WAV format</p>
+            </div>
+          </div>
+          <div class="data-card">
+            <div class="data-card-icon">⏱</div>
+            <div class="data-card-info">
+              <h4>Duration</h4>
+              <p>Auto-calculated</p>
+            </div>
+          </div>
+          <div class="data-card">
+            <div class="data-card-icon">🎵</div>
+            <div class="data-card-info">
+              <h4>Voice Quality</h4>
+              <p>Natural-sounding AI</p>
+            </div>
+          </div>
+          <div class="data-card">
+            <div class="data-card-icon">📊</div>
+            <div class="data-card-info">
+              <h4>Batch</h4>
+              <p>Multiple texts per run</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="features" id="features">
+  <div class="container">
+    <div class="features-header animate-on-scroll">
+      <span class="section-label">Features</span>
+      <h2 class="section-title">Built for Speed, Accuracy & Scale</h2>
+    </div>
+    <div class="features-grid animate-on-scroll">
+      <div class="feature-card">
+        <div class="feature-icon">🌍</div>
+        <h3>Multi-Language</h3>
+        <p>Generate speech in multiple languages with natural pronunciation.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔊</div>
+        <h3>Natural Voices</h3>
+        <p>AI-powered voices that sound human, not robotic.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">⚡</div>
+        <h3>Fast Generation</h3>
+        <p>Convert text to speech in seconds, not hours.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">📁</div>
+        <h3>File Output</h3>
+        <p>Get audio files in standard formats for any use case.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔄</div>
+        <h3>Batch Processing</h3>
+        <p>Convert multiple texts in a single run for efficiency.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">🔌</div>
+        <h3>API Access</h3>
+        <p>Integrate TTS into your apps via the Apify API.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="usecases" id="use-cases">
+  <div class="container">
+    <div class="usecases-header animate-on-scroll">
+      <span class="section-label">Use Cases</span>
+      <h2 class="section-title">Trusted Across Industries</h2>
+    </div>
+    <div class="usecases-grid animate-on-scroll">
+      <div class="usecase-card">
+        <div class="usecase-number">01</div>
+        <h3>Content Creation</h3>
+        <p>Generate voiceovers for videos, podcasts, and presentations.</p>
+        <span class="usecase-tag">Media</span>
+      </div>
+      <div class="usecase-card">
+        <div class="usecase-number">02</div>
+        <h3>Accessibility</h3>
+        <p>Make text content accessible to visually impaired users.</p>
+        <span class="usecase-tag">Accessibility</span>
+      </div>
+      <div class="usecase-card">
+        <div class="usecase-number">03</div>
+        <h3>E-Learning</h3>
+        <p>Create audio lessons and course materials in any language.</p>
+        <span class="usecase-tag">Education</span>
+      </div>
+      <div class="usecase-card">
+        <div class="usecase-number">04</div>
+        <h3>App Development</h3>
+        <p>Add voice functionality to your applications and chatbots.</p>
+        <span class="usecase-tag">Development</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="howitworks" id="how-it-works">
+  <div class="container">
+    <div class="howitworks-header animate-on-scroll">
+      <span class="section-label">How It Works</span>
+      <h2 class="section-title">Three Steps to Clean Data</h2>
+    </div>
+    <div class="steps animate-on-scroll">
+      <div class="step">
+        <div class="step-number">1</div>
+        <h3>Enter Your Text</h3>
+        <p>Paste or type the text you want converted to speech.</p>
+      </div>
+      <div class="step">
+        <div class="step-number">2</div>
+        <h3>Choose Language</h3>
+        <p>Select the target language for natural pronunciation.</p>
+      </div>
+      <div class="step">
+        <div class="step-number">3</div>
+        <h3>Get Audio File</h3>
+        <p>Download the generated audio file from Apify datasets.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="whychoose" id="why-choose">
+  <div class="container">
+    <div class="whychoose-header animate-on-scroll">
+      <span class="section-label">Why Choose This Actor</span>
+      <h2 class="section-title">Manual Work vs. Automation</h2>
+    </div>
+    <div class="animate-on-scroll">
+      <table class="comparison-table">
+        <thead><tr><th>Criteria</th><th>Manual Research</th><th>TTS Generator ✦</th></tr></thead>
+        <tbody>
+          <tr>
+            <td>Speed</td>
+            <td>10+ hours recording</td>
+            <td>~1 min generation</td>
+          </tr>
+          <tr>
+            <td>Languages</td>
+            <td>One at a time</td>
+            <td>Multiple simultaneously</td>
+          </tr>
+          <tr>
+            <td>Cost</td>
+            <td>$500+ voice talent</td>
+            <td>Affordable usage-based</td>
+          </tr>
+          <tr>
+            <td>Consistency</td>
+            <td>Varies by artist</td>
+            <td>Consistent AI voice</td>
+          </tr>
+          <tr>
+            <td>Scale</td>
+            <td>One recording at a time</td>
+            <td>Batch processing</td>
+          </tr>
+          <tr>
+            <td>Integration</td>
+            <td><span class="x-icon">✕</span> Manual files</td>
+            <td><span class="check-icon">✓</span> API automation</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section" id="cta">
+  <div class="container">
+    <div class="cta-content animate-on-scroll">
+      <span class="section-label">Get Started</span>
+      <h2 class="section-title">Stop Manual Work.<br>Start <em>Extracting</em> Intelligently.</h2>
+      <p class="section-desc">Try it free on Apify — no credit card required.</p>
+      <div class="cta-actions">
+        <a href="https://apify.com/moving_beacon-owner1/my-actor-30" class="btn-primary" target="_blank">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg>
+          Use This Actor Now
+        </a>
+        <a href="https://apify.com/moving_beacon-owner1/my-actor-30/api" class="btn-secondary" target="_blank">View API Docs</a>
+      </div>
+      <p class="cta-price">Starting at <strong>Available on Apify Store</strong> · Free tier available · Cancel anytime</p>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="container">
+    <div class="footer-left">Built by <a href="https://apify.com/moving_beacon-owner1" target="_blank">Jamshaid Arif</a> · Powered by <a href="https://apify.com" target="_blank">Apify</a></div>
+    <div class="footer-right">
+      <a href="https://apify.com/moving_beacon-owner1/my-actor-30" target="_blank">Apify Store</a>
+      <a href="https://apify.com/moving_beacon-owner1/my-actor-30/api" target="_blank">API Reference</a>
+      <a href="mailto:mashb158@gmail.com">Contact</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add('visible'); });
+  }, { threshold: 0.1, rootMargin: '0px 0px -50px 0px' });
+  document.querySelectorAll('.animate-on-scroll').forEach(el => observer.observe(el));
+  document.querySelectorAll('a[href^="#"]').forEach(anchor => {
+    anchor.addEventListener('click', function (e) {
+      e.preventDefault();
+      const target = document.querySelector(this.getAttribute('href'));
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  });
+</script>
+<script src="./premium-scroll.js"></script>
+</body>
+</html>
